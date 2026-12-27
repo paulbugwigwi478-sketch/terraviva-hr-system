@@ -27,6 +27,7 @@ type Item = { href: string; label: string; icon: ReactNode; group: string; show:
 const NAV = (c: Ctx): Item[] => [
   { href: '/', label: 'Dashboard', icon: <LayoutDashboard size={16} />, group: 'OVERVIEW', show: () => true },
   { href: c.profile.employee_id ? `/employees/${c.profile.employee_id}` : '/me', label: 'My profile', icon: <User size={16} />, group: 'ME', show: () => true },
+  { href: '/announcements', label: 'Announcements', icon: <FileText size={16} />, group: 'OVERVIEW', show: () => true },
   { href: '/leave', label: 'My leave', icon: <CalendarDays size={16} />, group: 'ME', show: () => true },
   { href: '/attendance', label: 'Attendance', icon: <Clock size={16} />, group: 'WORK', show: x => FEATURES.attendance && !!x.profile.employee_id },
   { href: '/performance', label: 'Performance', icon: <Target size={16} />, group: 'WORK', show: x => FEATURES.performance && (!!x.profile.employee_id || can(x.profile.role, ['hr_admin', 'director'])) },
