@@ -12,7 +12,7 @@ import NotificationBell from '@/components/NotificationBell'
 import { FEATURES } from '@/lib/features'
 
 export type Profile = { id: string; organization_id: string | null; full_name: string | null; role: Role; is_active: boolean; employee_id: string | null }
-export type Org = { id: string; name: string; legal_name: string | null }
+export type Org = { id: string; name: string; legal_name: string | null; maintenance?: boolean }
 type Ctx = { profile: Profile; org: Org; isManager: boolean; photoPath: string | null }
 
 const AppContext = createContext<Ctx | null>(null)
@@ -28,6 +28,7 @@ const NAV = (c: Ctx): Item[] => [
   { href: '/', label: 'Dashboard', icon: <LayoutDashboard size={16} />, group: 'OVERVIEW', show: () => true },
   { href: c.profile.employee_id ? `/employees/${c.profile.employee_id}` : '/me', label: 'My profile', icon: <User size={16} />, group: 'ME', show: () => true },
   { href: '/announcements', label: 'Announcements', icon: <FileText size={16} />, group: 'OVERVIEW', show: () => true },
+  { href: '/staff-code', label: 'Staff code', icon: <User size={16} />, group: 'ME', show: x => !!x.profile.employee_id },
   { href: '/leave', label: 'My leave', icon: <CalendarDays size={16} />, group: 'ME', show: () => true },
   { href: '/attendance', label: 'Attendance', icon: <Clock size={16} />, group: 'WORK', show: x => FEATURES.attendance && !!x.profile.employee_id },
   { href: '/performance', label: 'Performance', icon: <Target size={16} />, group: 'WORK', show: x => FEATURES.performance && (!!x.profile.employee_id || can(x.profile.role, ['hr_admin', 'director'])) },
@@ -60,7 +61,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     if (!auth.user) { router.replace('/login'); return }
     const { data: p } = await sb.from('profiles').select('*').eq('id', auth.user.id).maybeSingle()
     if (!p || !p.organization_id || !p.is_active) { router.replace('/pending'); return }
-    const { data: org } = await sb.from('organizations').select('id,name,legal_name').eq('id', p.organization_id).maybeSingle()
+    const { data: org } = await sb.from('organizations').select('id,name,legal_name,maintenance').eq('id', p.organization_id).maybeSingle()
     let isManager = false
     let photoPath: string | null = null
     if (p.employee_id) {
@@ -72,6 +73,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
     setCtx({ profile: p as Profile, org: (org ?? { id: p.organization_id, name: 'Terraviva', legal_name: null }) as Org, isManager, photoPath })
   }, [router])
   useEffect(() => { boot() }, [boot])
+  // Re-check every minute so people already signed in also see maintenance mode
+  useEffect(() => { const t = setInterval(boot, 60000); return () => clearInterval(t) }, [boot])
+
+  async function toggleMaintenance(on: boolean) {
+    if (!window.confirm(on ? 'Turn the system off for everyone except HR Admin?' : 'Turn the system back on for everyone?')) return
+    const { error } = await createClient().rpc('set_maintenance', { p_on: on })
+    if (error) window.alert(error.message)
+    else boot()
+  }
 
   async function signOut() {
     await createClient().auth.signOut()
@@ -81,6 +91,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
   if (!ctx) return <div className="boot"><LogoMark size={64} /><p className="muted">Loading Terraviva HR…</p></div>
 
   const { profile, org } = ctx
+  const isAdmin = can(profile.role, ['hr_admin'])
+  if (org.maintenance && !isAdmin) return (
+    <div className="boot">
+      <LogoMark size={96} />
+      <h2>Mfumo uko kwenye marekebisho</h2>
+      <p className="muted">The system is under maintenance. Please try again later.</p>
+      <button className="mini" onClick={signOut}>Sign out</button>
+    </div>
+  )
   const items = NAV(ctx).filter(i => i.show(ctx))
   const groups = Array.from(new Set(items.map(i => i.group)))
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
@@ -108,6 +127,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="topbar">
             <div className="title"><p>{org.name} · Human Resources</p></div>
             <div className="user">
+              {isAdmin && <button className="mini" onClick={() => toggleMaintenance(!org.maintenance)}>{org.maintenance ? 'Washa mfumo' : 'Maintenance'}</button>}
               <NotificationBell />
               <Avatar path={ctx.photoPath} name={profile.full_name || 'User'} size={34} />
               <div><strong>{profile.full_name}</strong><br /><span className="muted" style={{ fontSize: 11 }}>{ROLE_LABELS[profile.role]}</span></div>
@@ -120,6 +140,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               {items.map(i => <option key={i.href + i.label} value={i.href}>{i.label}</option>)}
             </select>
           </div>
+          {org.maintenance && <p className="error msg">Maintenance mode is ON. Only HR Admin can use the system.</p>}
           {children}
         </main>
       </div>
