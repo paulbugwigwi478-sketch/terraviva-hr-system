@@ -10,7 +10,7 @@ import { fmtDate, fullName, pretty, todayIso } from '@/lib/format'
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 
 export default function Dashboard() {
-  const { profile, org, isManager } = useApp()
+  const { profile, org, isManager, t: tr } = useApp()
   const wide = can(profile.role, ORG_VIEWERS)
   const hrView = can(profile.role, ['hr_admin', 'director'])
   const [d, setD] = useState<any | null>(null)
@@ -52,35 +52,35 @@ export default function Dashboard() {
 
   return (
     <div className="module-page">
-      <div className="page-head"><div><h1>Welcome, {(profile.full_name || '').split(' ')[0] || 'there'}</h1><p className="muted">{org.name} people and leave at a glance.</p></div></div>
+      <div className="page-head"><div><h1>{tr('Welcome')}, {(profile.full_name || '').split(' ')[0] || 'there'}</h1><p className="muted">{org.name} people and leave at a glance.</p></div></div>
       {error && <p className="error msg">Some figures could not load: {error}</p>}
 
       <div className="cards">
         {wide ? <>
-          <div className="card"><span>Active employees</span><strong>{active.length}</strong><small>{d.emps.length - active.length} not active</small></div>
-          <div className="card"><span>On leave today</span><strong>{d.onLeave.length}</strong><small>Approved leave</small></div>
-          <div className="card"><span>Leave awaiting decision</span><strong>{d.pending}</strong><small><Link href="/leave-requests">Open requests</Link></small></div>
-          <div className="card"><span>Contracts ending in 60 days</span><strong>{d.contracts.length}</strong><small>{probation.length} on probation ending soon</small></div>
+          <div className="card"><span>{tr('Active employees')}</span><strong>{active.length}</strong><small>{d.emps.length - active.length} not active</small></div>
+          <div className="card"><span>{tr('On leave today')}</span><strong>{d.onLeave.length}</strong><small>Approved leave</small></div>
+          <div className="card"><span>{tr('Leave awaiting decision')}</span><strong>{d.pending}</strong><small><Link href="/leave-requests">{tr('Open requests')}</Link></small></div>
+          <div className="card"><span>{tr('Contracts ending in 60 days')}</span><strong>{d.contracts.length}</strong><small>{probation.length} on probation ending soon</small></div>
         </> : <>
-          <div className="card"><span>My annual leave left</span><strong>{annual ? (annual.remaining ?? '∞') : '—'}</strong><small><Link href="/leave">Request leave</Link></small></div>
+          <div className="card"><span>{tr('My annual leave left')}</span><strong>{annual ? (annual.remaining ?? '∞') : '—'}</strong><small><Link href="/leave">{tr('Request leave')}</Link></small></div>
           <div className="card"><span>{isManager ? 'My team on leave today' : 'On leave today'}</span><strong>{d.onLeave.length}</strong><small>Approved leave</small></div>
-          {isManager && <div className="card"><span>Team leave awaiting me</span><strong>{d.pending}</strong><small><Link href="/leave-requests">Open requests</Link></small></div>}
+          {isManager && <div className="card"><span>Team leave awaiting me</span><strong>{d.pending}</strong><small><Link href="/leave-requests">{tr('Open requests')}</Link></small></div>}
         </>}
       </div>
 
       <div className="split" style={{ marginTop: 18 }}>
         {wide ? (
-          <div className="panel"><h2>Headcount by department</h2>
+          <div className="panel"><h2>{tr('Headcount by department')}</h2>
             {deptRows.length === 0 ? <p className="empty">No active employees yet. <Link href="/employees">Add the first one</Link>.</p> : deptRows.map(([n, c]) => (
               <div className="hbar" key={n}><span className="lab">{n}</span><div className="track"><span style={{ width: `${(c / maxDept) * 100}%` }} /></div><b>{c}</b></div>))}
           </div>
         ) : (
-          <div className="panel"><h2>My leave balances</h2>
+          <div className="panel"><h2>{tr('My leave balances')}</h2>
             {d.bal.length === 0 ? <p className="empty">No leave information yet.</p> : d.bal.map((b: any) => (
               <div className="row" key={b.leave_type_id}><span>{b.name}</span><b>{b.remaining ?? '∞'} left</b></div>))}
           </div>
         )}
-        <div className="panel"><h2>Birthdays and work anniversaries <span className="muted" style={{ fontWeight: 400 }}>(next 30 days)</span></h2>
+        <div className="panel"><h2>{tr('Birthdays and work anniversaries')} <span className="muted" style={{ fontWeight: 400 }}>(next 30 days)</span></h2>
           {d.celeb.length === 0 ? <p className="empty">Nothing in the next 30 days.</p> : d.celeb.slice(0, 8).map((c: any) => (
             <div className="row" key={c.employee_id + c.kind}>
               <span><strong>{c.employee_name}</strong><br /><span className="muted">{c.kind === 'birthday' ? 'Birthday' : `${c.years} year${c.years === 1 ? '' : 's'} at Terraviva`}{c.department ? ` · ${c.department}` : ''}</span></span>
@@ -90,11 +90,11 @@ export default function Dashboard() {
       </div>
 
       <div className="split" style={{ marginTop: 18 }}>
-        <div className="panel"><h2>Away today <Link href="/calendar" style={{ fontSize: 12, fontWeight: 400 }}>Team calendar</Link></h2>
+        <div className="panel"><h2>{tr('Away today')} <Link href="/calendar" style={{ fontSize: 12, fontWeight: 400 }}>{tr('Team calendar')}</Link></h2>
           {d.onLeave.length === 0 ? <p className="empty">Nobody is on approved leave today.</p> : d.onLeave.map((r: any) => (
             <div className="row" key={r.id}><span>{fullName(r.employees)}</span><span className="muted">{r.leave_types?.name} · back after {fmtDate(r.end_date)}</span></div>))}
         </div>
-        <div className="panel"><h2>Upcoming public holidays</h2>
+        <div className="panel"><h2>{tr('Upcoming public holidays')}</h2>
           {d.holidays.length === 0 ? <p className="empty">None in the calendar.</p> : d.holidays.map((h: any) => (
             <div className="row" key={h.holiday_date}><span>{h.name}</span><span className="muted">{fmtDate(h.holiday_date)}</span></div>))}
         </div>
@@ -102,12 +102,12 @@ export default function Dashboard() {
 
       {(wide || showDocs) && (
         <div className="split" style={{ marginTop: 18 }}>
-          {wide && <div className="panel"><h2>Contracts ending soon</h2>
+          {wide && <div className="panel"><h2>{tr('Contracts ending soon')}</h2>
             {d.contracts.length === 0 ? <p className="empty">No active contracts end in the next 60 days.</p> : d.contracts.map((c: any) => (
               <div className="row" key={c.id}><span><Link href={`/employees/${c.employees?.id}`}>{fullName(c.employees)}</Link><br /><span className="muted">{pretty(c.contract_type)}</span></span>
                 <span className={c.end_date < inDays(14) ? 'status rejected' : 'status pending'}>{fmtDate(c.end_date)}</span></div>))}
           </div>}
-          {showDocs && <div className="panel"><h2>Documents expiring <span className="muted" style={{ fontWeight: 400 }}>(next 60 days)</span></h2>
+          {showDocs && <div className="panel"><h2>{tr('Documents expiring')} <span className="muted" style={{ fontWeight: 400 }}>(next 60 days)</span></h2>
             {d.docs.length === 0 ? <p className="empty">No documents expire in the next 60 days.</p> : d.docs.map((x: any) => (
               <div className="row" key={x.id}><span><Link href={`/employees/${x.employees?.id}`}>{fullName(x.employees)}</Link><br /><span className="muted">{x.name} · {pretty(x.category)}</span></span>
                 <span className={x.expires_on < t ? 'status rejected' : x.expires_on < inDays(14) ? 'status rejected' : 'status pending'}>{x.expires_on < t ? `Expired ${fmtDate(x.expires_on)}` : fmtDate(x.expires_on)}</span></div>))}
