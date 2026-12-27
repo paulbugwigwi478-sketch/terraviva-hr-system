@@ -32,12 +32,32 @@ export default function StaffCodePage() {
       .then(({ data }) => setSig(data?.image ?? ''))
   }, [profile.employee_id])
 
-  async function upload(files: File[], byFileName: boolean) {
+  const [people, setPeople] = useState<any[]>([])
+  const [picked, setPicked] = useState('')
+  const [pickedCode, setPickedCode] = useState('')
+  const loadPeople = () => createClient().from('employees').select('id,first_name,last_name,employee_no').order('first_name')
+    .then(({ data }) => setPeople(data ?? []))
+  useEffect(() => { if (isHr) loadPeople() }, [isHr])
+
+  function pick(id: string) {
+    setPicked(id); setMsg(null)
+    setPickedCode(people.find(p => p.id === id)?.employee_no ?? '')
+  }
+  async function saveFor(e: FormEvent) {
+    e.preventDefault(); setMsg(null)
+    const { data, error } = await createClient().rpc('hr_set_staff_code', { p_employee: picked, p_code: pickedCode })
+    if (error) return setMsg({ ok: false, text: error.message })
+    setPickedCode(data); loadPeople()
+    if (picked === profile.employee_id) setCode(data)
+    setMsg({ ok: true, text: 'Staff code saved.' })
+  }
+
+  async function upload(files: File[], byFileName: boolean, target = profile.employee_id) {
     setMsg(null)
     const sb = createClient(), done: string[] = [], failed: string[] = []
     for (const file of files) {
       try {
-        let id = profile.employee_id
+        let id = target
         if (byFileName) {
           const staffCode = file.name.replace(/\.[^.]+$/, '').trim().toUpperCase()
           const { data } = await sb.from('employees').select('id').eq('employee_no', staffCode).maybeSingle()
@@ -65,6 +85,7 @@ export default function StaffCodePage() {
     <div className="module-page">
       <div className="page-head"><div><h1>Staff code</h1><p className="muted">Format: TV-XXX-000, for example TV-PGM-007.</p></div></div>
       {msg && <p className={`${msg.ok ? 'success' : 'error'} msg`}>{msg.text}</p>}
+      {profile.employee_id && <>
       <form className="panel" onSubmit={save} style={{ display: 'grid', gap: 10 }}>
         <label>My staff code<input value={code} onChange={e => setCode(e.target.value.toUpperCase())} required /></label>
         <div><button className="primary">Save</button></div>
@@ -73,8 +94,21 @@ export default function StaffCodePage() {
         <h2>My signature</h2>
         {sig ? <img src={sig} alt="My signature" style={{ maxWidth: 240 }} /> : <p className="muted">No signature yet.</p>}
         <label>Upload picture (PNG)<input type="file" accept="image/png" onChange={e => { upload(Array.from(e.target.files ?? []), false); e.target.value = '' }} /></label>
-        {isHr && <label>HR: upload many, each file named by staff code (TV-CEO-001.png)<input type="file" accept="image/png" multiple onChange={e => { upload(Array.from(e.target.files ?? []), true); e.target.value = '' }} /></label>}
       </div>
+      </>}
+      {isHr && (
+        <form className="panel" onSubmit={saveFor} style={{ display: 'grid', gap: 10, marginTop: 18 }}>
+          <h2>HR: staff code and signature for an employee</h2>
+          <label>Employee<select value={picked} onChange={e => pick(e.target.value)} required>
+            <option value="">Choose…</option>
+            {people.map(p => <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.employee_no})</option>)}
+          </select></label>
+          <label>Staff code<input value={pickedCode} onChange={e => setPickedCode(e.target.value.toUpperCase())} required /></label>
+          <div><button className="primary" disabled={!picked}>Save staff code</button></div>
+          <label>Signature (PNG)<input type="file" accept="image/png" disabled={!picked} onChange={e => { upload(Array.from(e.target.files ?? []), false, picked); e.target.value = '' }} /></label>
+          <label>Or upload many, each file named by staff code (TV-CEO-001.png)<input type="file" accept="image/png" multiple onChange={e => { upload(Array.from(e.target.files ?? []), true); e.target.value = '' }} /></label>
+        </form>
+      )}
     </div>
   )
 }
