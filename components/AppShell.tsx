@@ -10,6 +10,7 @@ import { LogoMark } from '@/components/Logo'
 import Avatar from '@/components/Avatar'
 import NotificationBell from '@/components/NotificationBell'
 import { FEATURES } from '@/lib/features'
+import { SW } from '@/lib/i18n'
 
 export type Profile = { id: string; organization_id: string | null; full_name: string | null; role: Role; is_active: boolean; employee_id: string | null }
 export type Org = { id: string; name: string; legal_name: string | null; maintenance?: boolean }
@@ -54,6 +55,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const [ctx, setCtx] = useState<Ctx | null>(null)
+  const [lang, setLang] = useState('en')
+  useEffect(() => { try { setLang(localStorage.getItem('lang') ?? 'en') } catch {} }, [])
+  const t = (s: string) => (lang === 'sw' ? SW[s] ?? s : s)
+  function switchLang() {
+    const next = lang === 'sw' ? 'en' : 'sw'
+    setLang(next)
+    try { localStorage.setItem('lang', next) } catch {}
+  }
 
   const boot = useCallback(async () => {
     const sb = createClient()
@@ -115,9 +124,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <nav>
             {groups.map(g => (
               <div key={g}>
-                <div className="nav-section">{g}</div>
+                <div className="nav-section">{t(g)}</div>
                 {items.filter(i => i.group === g).map(i => (
-                  <Link key={i.href + i.label} href={i.href} className={`nav-item${isActive(i.href) ? ' active' : ''}`}>{i.icon}<span>{i.label}</span></Link>
+                  <Link key={i.href + i.label} href={i.href} className={`nav-item${isActive(i.href) ? ' active' : ''}`}>{i.icon}<span>{t(i.label)}</span></Link>
                 ))}
               </div>
             ))}
@@ -125,19 +134,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </aside>
         <main className="main">
           <div className="topbar">
-            <div className="title"><p>{org.name} · Human Resources</p></div>
+            <div className="title"><p>{org.name} · {t('Human Resources')}</p></div>
             <div className="user">
-              {isAdmin && <button className="mini" onClick={() => toggleMaintenance(!org.maintenance)}>{org.maintenance ? 'Washa mfumo' : 'Maintenance'}</button>}
+              {isAdmin && <button className="mini" onClick={() => toggleMaintenance(!org.maintenance)}>{org.maintenance ? 'Washa mfumo' : t('Maintenance')}</button>}
+              <button className="mini" onClick={switchLang}>{lang === 'sw' ? 'English' : 'Kiswahili'}</button>
               <NotificationBell />
               <Avatar path={ctx.photoPath} name={profile.full_name || 'User'} size={34} />
               <div><strong>{profile.full_name}</strong><br /><span className="muted" style={{ fontSize: 11 }}>{ROLE_LABELS[profile.role]}</span></div>
-              <Link href="/reset-password" className="mini" title="Change password" style={{ marginLeft: 6 }}>Password</Link>
+              <Link href="/reset-password" className="mini" title="Change password" style={{ marginLeft: 6 }}>{t('Password')}</Link>
               <button className="mini" onClick={signOut} title="Sign out"><LogOut size={12} /></button>
             </div>
           </div>
           <div className="mobile-nav">
             <select value={items.find(i => isActive(i.href))?.href ?? '/'} onChange={e => router.push(e.target.value)}>
-              {items.map(i => <option key={i.href + i.label} value={i.href}>{i.label}</option>)}
+              {items.map(i => <option key={i.href + i.label} value={i.href}>{t(i.label)}</option>)}
             </select>
           </div>
           {org.maintenance && <p className="error msg">Maintenance mode is ON. Only HR Admin can use the system.</p>}
