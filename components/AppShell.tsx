@@ -16,8 +16,8 @@ export type Profile = { id: string; organization_id: string | null; full_name: s
 export type Org = { id: string; name: string; legal_name: string | null; maintenance?: boolean }
 type Ctx = { profile: Profile; org: Org; isManager: boolean; photoPath: string | null }
 
-const AppContext = createContext<Ctx | null>(null)
-export function useApp(): Ctx {
+const AppContext = createContext<(Ctx & { t: (s: string) => string }) | null>(null)
+export function useApp(): Ctx & { t: (s: string) => string } {
   const c = useContext(AppContext)
   if (!c) throw new Error('useApp must be used inside AppShell')
   return c
@@ -114,7 +114,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
 
   return (
-    <AppContext.Provider value={ctx}>
+    <AppContext.Provider value={{ ...ctx, t }}>
       <div className="app">
         <aside className="sidebar">
           <div className="brand">
