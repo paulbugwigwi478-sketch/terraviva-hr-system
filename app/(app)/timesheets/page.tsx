@@ -50,6 +50,18 @@ export default function TimesheetsPage() {
     if (ok) setPrj({ name: '', donor: '' })
   }
 
+  const pending = rows.filter(r => !r.approved_at && r.employee_id !== empId)
+  const approve = (ids: string[]) => run(createClient().rpc('approve_timesheets', { p_ids: ids }))
+  function downloadExcel() {
+    // Leading quote stops Excel treating typed text as a formula
+    const cell = (v: unknown) => { const x = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(x) ? "'" + x : x).replace(/"/g, '""')}"` }
+    const lines = [['Date', 'Staff code', 'Employee', 'Project', 'Hours', 'Work done', 'Approved'],
+      ...rows.map(r => [r.work_date, r.employees?.employee_no, `${r.employees?.first_name} ${r.employees?.last_name}`, r.projects?.name, r.hours, r.note, r.approved_at ? 'Yes' : 'No'])]
+    const url = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a'); a.href = url; a.download = `timesheets-${month}.csv`; a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const totals: Record<string, number> = {}
   rows.forEach(r => {
     const key = `${r.projects?.name} — ${r.employees?.first_name} ${r.employees?.last_name} (${r.employees?.employee_no})`
@@ -75,7 +87,7 @@ export default function TimesheetsPage() {
         <div className="panel"><h2>{t('My entries')}</h2>
           {mine.length === 0 ? <p className="empty">{t('No entries this month.')}</p> : (
             <table><tbody>{mine.map(r => <tr key={r.id}><td>{fmtDate(r.work_date)}</td><td>{r.projects?.name}</td><td>{r.note}</td><td className="num">{r.hours}</td>
-              <td><button className="mini danger" onClick={() => run(createClient().from('timesheets').delete().eq('id', r.id))}>{t('Delete')}</button></td></tr>)}</tbody></table>)}
+              <td>{r.approved_at ? t('Approved') : <button className="mini danger" onClick={() => run(createClient().from('timesheets').delete().eq('id', r.id))}>{t('Delete')}</button>}</td></tr>)}</tbody></table>)}
         </div>
       </>}
 
@@ -83,6 +95,15 @@ export default function TimesheetsPage() {
         {rows.length === 0 ? <p className="empty">{t('No entries this month.')}</p> : (
           <table><tbody>{Object.entries(totals).sort().map(([k, h]) => <tr key={k}><td>{k}</td><td className="num">{h}</td></tr>)}</tbody></table>)}
       </div>}
+
+      {canManage && <div className="panel"><h2>{t('Waiting for approval')}</h2>
+        {pending.length === 0 ? <p className="empty">{t('Nothing to approve.')}</p> : <>
+          <table><tbody>{pending.map(r => <tr key={r.id}><td>{fmtDate(r.work_date)}</td><td>{r.employees?.first_name} {r.employees?.last_name}</td><td>{r.projects?.name}</td><td>{r.note}</td><td className="num">{r.hours}</td>
+            <td><button className="mini" onClick={() => approve([r.id])}>{t('Approve')}</button></td></tr>)}</tbody></table>
+          <button className="primary" onClick={() => approve(pending.map(r => r.id))}>{t('Approve all')}</button></>}
+      </div>}
+
+      {rows.length > 0 && <p><button className="mini" onClick={downloadExcel}>{t('Download for Excel')}</button></p>}
 
       {canManage && <form className="form-grid" onSubmit={addProject}>
         <label>{t('New project')}<input required value={prj.name} maxLength={120} onChange={e => setPrj({ ...prj, name: e.target.value })} /></label>
