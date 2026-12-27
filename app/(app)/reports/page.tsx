@@ -1,5 +1,6 @@
 'use client'
 
+import { useApp } from '@/components/AppShell'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { downloadCsv, errMsg, fetchAll, fullName, pretty } from '@/lib/format'
@@ -7,6 +8,7 @@ import { downloadCsv, errMsg, fetchAll, fullName, pretty } from '@/lib/format'
 type Tab = 'headcount' | 'leave'
 
 export default function ReportsPage() {
+  const { t: tr } = useApp()
   const [tab, setTab] = useState<Tab>('headcount')
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const [emps, setEmps] = useState<any[] | null>(null)
@@ -50,8 +52,8 @@ export default function ReportsPage() {
 
   return (
     <div className="module-page">
-      <div className="page-head"><div><h1>Reports</h1><p className="muted">Headcount counts active employees only.</p></div>
-        <button className="primary" onClick={exportCsv} disabled={!emps}>Export to Excel (CSV)</button></div>
+      <div className="page-head"><div><h1>{tr('Reports')}</h1><p className="muted">Headcount counts active employees only.</p></div>
+        <button className="primary" onClick={exportCsv} disabled={!emps}>{tr('Export to Excel (CSV)')}</button></div>
       <div className="tabs">{([['headcount', 'Headcount'], ['leave', 'Leave taken']] as [Tab, string][]).map(([k, l]) => <button key={k} className={`tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
       {error && <p className="error msg">{error}</p>}
       {emps === null ? <p className="empty">Loading…</p> : tab === 'headcount' ? (
@@ -60,10 +62,10 @@ export default function ReportsPage() {
           {block('By gender', byGender)}</>
       ) : (
         <>
-          <div className="filters"><label>Year<input type="number" min="2000" max="2100" value={year} onChange={e => setYear(e.target.value)} style={{ width: 100 }} /></label></div>
+          <div className="filters"><label>{tr('Year')}<input type="number" min="2000" max="2100" value={year} onChange={e => setYear(e.target.value)} style={{ width: 100 }} /></label></div>
           <div className="panel">
             {perEmp.size === 0 ? <p className="empty">No approved leave in {year}.</p> : (
-              <table><thead><tr><th>Employee</th>{types.map(t => <th key={t} className="num">{t}</th>)}<th className="num">Total</th></tr></thead><tbody>
+              <table><thead><tr><th>{tr('Employee')}</th>{types.map(t => <th key={t} className="num">{t}</th>)}<th className="num">{tr('Total')}</th></tr></thead><tbody>
                 {emps.filter(e => perEmp.has(e.id)).map(e => { const r = perEmp.get(e.id)!; return (
                   <tr key={e.id}><td><strong>{fullName(e)}</strong></td>{types.map(t => <td key={t} className="num">{r[t] ?? 0}</td>)}<td className="num"><strong>{(Object.values(r) as number[]).reduce((a, b) => a + b, 0)}</strong></td></tr>) })}
               </tbody></table>)}
