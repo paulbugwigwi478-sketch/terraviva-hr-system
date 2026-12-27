@@ -1,4 +1,5 @@
 import { money } from '@/lib/format'
+import { LOGO_MARK } from '@/lib/logos'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const monthName = (m: number) => MONTHS[m - 1] ?? String(m)
@@ -29,34 +30,54 @@ export function printPayslip(line: any, orgName: string) {
     basicRows = row('Basic salary', line.basic_salary)
   }
   const fxNote = line.salary_currency === 'USD'
-    ? `<div class="muted" style="margin-top:6px">Salary of USD ${money(line.salary_original, '')} converted at TZS ${money(line.fx_rate, '')} per USD.</div>` : ''
+    ? `<p class="muted">Salary of USD ${money(line.salary_original, '')} converted at TZS ${money(line.fx_rate, '')} per USD.</p>` : ''
+  const totalDeductions = Number(line.nssf_employee) + Number(line.paye) + Number(line.nhif_employee || 0) + Number(line.other_deductions || 0)
+  const period = `${monthName(line.period_month)} ${line.period_year}`
+  const info = (label: string, value: unknown) => `<div><span>${label}</span><strong>${esc(value || '-')}</strong></div>`
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Payslip ${esc(line.employee_name)} ${monthName(line.period_month)} ${line.period_year}</title>
+  // @page margin 0 leaves no room for the browser's own date, title, address and page number
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Payslip ${esc(line.employee_name)} ${period}</title>
 <style>
- body{font-family:Arial,Helvetica,sans-serif;color:#102a2b;margin:32px;max-width:720px}
- h1{margin:0;font-size:22px;color:#087f82} h2{font-size:14px;margin:22px 0 6px;border-bottom:1px solid #cfd8d8;padding-bottom:4px}
- .muted{color:#5d7478;font-size:12px} table{width:100%;border-collapse:collapse;font-size:13px} td{padding:5px 2px} .n{text-align:right}
- .b td{font-weight:700;border-top:1px solid #cfd8d8} .net{font-size:16px;background:#eef7f6} .grid{display:flex;justify-content:space-between;gap:20px}
- @media print{body{margin:12mm}}
+ @page{size:A4;margin:0}
+ *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{font-family:Arial,Helvetica,sans-serif;color:#102a2b;margin:0 auto;padding:16mm;width:210mm;max-width:100%;font-size:13px}
+ header{text-align:center;border-bottom:3px solid #087f82;padding-bottom:14px}
+ header img{width:84px;height:84px;object-fit:contain;display:block;margin:0 auto 6px}
+ h1{margin:0;font-size:22px;color:#087f82;letter-spacing:.08em}
+ .sub{margin-top:4px;font-size:14px}
+ .info{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;background:#f2f8f7;padding:14px 16px;margin:18px 0;border-radius:6px}
+ .info span{display:block;color:#5d7478;font-size:11px;margin-bottom:2px}
+ table{width:100%;border-collapse:collapse;margin-top:16px}
+ th{background:#087f82;color:#fff;text-align:left;padding:8px 10px}
+ td{padding:7px 10px;border-bottom:1px solid #e3eaea}
+ .n{text-align:right;white-space:nowrap}
+ .b td{font-weight:700;background:#f2f8f7}
+ .net{display:flex;justify-content:space-between;margin-top:20px;padding:14px 16px;border:2px solid #087f82;border-radius:6px;font-size:18px;font-weight:700}
+ .muted{color:#5d7478;font-size:11px}
+ .sign{display:flex;justify-content:space-between;gap:48px;margin-top:56px}
+ .sign div{flex:1;border-top:1px solid #102a2b;padding-top:6px;font-size:12px}
+ footer{text-align:center;margin-top:32px}
 </style></head><body>
-<div class="grid"><div><h1>${esc(orgName)}</h1><div class="muted">Payslip for ${monthName(line.period_month)} ${line.period_year}</div></div>
-<div class="muted" style="text-align:right">Currency: ${esc(cur)}</div></div>
-<h2>Employee</h2>
-<div>${esc(line.employee_name)} <span class="muted">(${esc(line.employee_no)})</span></div>
-<div class="muted">${esc(line.position || '')}${line.position && line.department ? ' · ' : ''}${esc(line.department || '')}</div>
-<h2>Earnings</h2><table>
+<header><img src="${LOGO_MARK}" alt="Logo"><h1>${esc(orgName.toUpperCase())}</h1><div class="sub">Payslip for ${period}</div></header>
+<div class="info">
+${info('Employee name', line.employee_name)}${info('Employee number', line.employee_no)}
+${info('Position', line.position)}${info('Department', line.department)}
+${info('Pay period', period)}${info('Currency', cur)}
+</div>
+<table><tr><th>Earnings</th><th class="n">Amount (${esc(cur)})</th></tr>
 ${basicRows}
 ${allowances.map(a => row(a.name + (a.taxable ? '' : ' (not taxed)'), a.amount)).join('')}
 ${row('Gross pay', line.gross_pay, true)}</table>
 ${fxNote}
-<h2>Deductions</h2><table>
+<table><tr><th>Deductions</th><th class="n">Amount (${esc(cur)})</th></tr>
 ${row('NSSF (employee)', line.nssf_employee)}
 ${row('PAYE (income tax)', line.paye)}
 ${Number(line.nhif_employee) > 0 ? row('NHIF (employee)', line.nhif_employee) : ''}
 ${deductions.map(d => row(d.name, d.amount)).join('')}
-${row('Total deductions', Number(line.nssf_employee) + Number(line.paye) + Number(line.nhif_employee) + Number(line.other_deductions), true)}</table>
-<table style="margin-top:14px"><tr class="b net"><td>NET PAY</td><td class="n">${money(line.net_pay, cur)}</td></tr></table>
-<p class="muted" style="margin-top:28px">This payslip was generated by the Terraviva HR System.</p>
+${row('Total deductions', totalDeductions, true)}</table>
+<div class="net"><span>NET PAY</span><span>${money(line.net_pay, cur)}</span></div>
+<div class="sign"><div>Prepared by (signature and date)</div><div>Employee (signature and date)</div></div>
+<footer class="muted">Confidential. Generated by the Terraviva HR System.</footer>
 <script>window.onload=function(){window.print()}</script></body></html>`
 
   const w = window.open('', '_blank')
