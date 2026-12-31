@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Banknote, Briefcase, Building2, Calendar, CalendarDays, Check, Clock, FileText, GraduationCap, History, LayoutDashboard, LogOut, Receipt, Settings, Shield, Target, User, UserPlus, Users, Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { codeRequired } from '@/lib/mfa'
 import { ORG_VIEWERS, ROLE_LABELS, can, type Role } from '@/lib/roles'
 import { LogoMark } from '@/components/Logo'
 import Avatar from '@/components/Avatar'
@@ -70,6 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     const sb = createClient()
     const { data: auth } = await sb.auth.getUser()
     if (!auth.user) { router.replace('/login'); return }
+    if (await codeRequired()) { router.replace('/mfa'); return }
     const { data: p } = await sb.from('profiles').select('*').eq('id', auth.user.id).maybeSingle()
     if (!p || !p.organization_id || !p.is_active) { router.replace('/pending'); return }
     const { data: org } = await sb.from('organizations').select('id,name,legal_name,maintenance').eq('id', p.organization_id).maybeSingle()
@@ -143,6 +145,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <NotificationBell />
               <Avatar path={ctx.photoPath} name={profile.full_name || 'User'} size={34} />
               <div><strong>{profile.full_name}</strong><br /><span className="muted" style={{ fontSize: 11 }}>{ROLE_LABELS[profile.role]}</span></div>
+              <Link href="/security" className="mini" style={{ marginLeft: 6 }}>2FA</Link>
               <Link href="/reset-password" className="mini" title="Change password" style={{ marginLeft: 6 }}>{t('Password')}</Link>
               <button className="mini" onClick={signOut} title="Sign out"><LogOut size={12} /></button>
             </div>
