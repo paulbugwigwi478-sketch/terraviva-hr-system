@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { FormEvent, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { codeRequired } from '@/lib/mfa'
 import { LogoFull } from '@/components/Logo'
 import PasswordInput from '@/components/PasswordInput'
 
@@ -15,7 +16,11 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    createClient().auth.getUser().then(({ data }) => setSignedIn(!!data.user))
+    createClient().auth.getUser().then(async ({ data }) => {
+      // Changing the password of a protected account needs the code first
+      if (data.user && await codeRequired()) { window.location.href = '/mfa?next=reset'; return }
+      setSignedIn(!!data.user)
+    })
   }, [])
 
   async function submit(event: FormEvent) {
